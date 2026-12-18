@@ -9,7 +9,7 @@
   "prBodyTemplate": "<!-- renovate-config -->{{{configDescription}}}<!-- end-renovate-config -->\n\n{{{header}}}{{{table}}}{{{warnings}}}{{{notes}}}{{{changelogs}}}{{{controls}}}{{{footer}}}",
   "packageRules": [
     {"matchPackageNames": ["packaging"], "allowedVersions": "<=26.4"},
-    {"matchPackageNames": ["idna"], "allowedVersions": "<=3.10", "automerge": true},
+    {"matchPackageNames": ["idna"], "allowedVersions": "<=3.9", "automerge": true},
     {"matchPackageNames": ["six"], "allowedVersions": "<=1.17.0", "automerge": false}
   ]
 }
