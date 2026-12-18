@@ -12,9 +12,22 @@ jobs:
       pull-requests: write
       contents: write
     steps:
+      # A merge_group event caused by GITHUB_TOKEN starts no workflow, so a PR that GITHUB_TOKEN
+      # put in the merge queue waits for checks that never run. When the AUTOMERGE_CLIENT_ID
+      # variable is set, a token of that GitHub App turns on auto-merge instead.
+      - name: Create a token of the automerge app
+        id: app-token
+        if: vars.AUTOMERGE_CLIENT_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.AUTOMERGE_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOMERGE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - name: Check Renovate’s auto-merge decision
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           FORK_ID: ${{ github.event.workflow_run.head_repository.id }}
         with:
@@ -72,14 +85,16 @@ jobs:
               return;
             }
 
-            await github.graphql(`
+            await github.rest.pulls.createReview({
+              ...context.repo, pull_number: pr.number, event: 'APPROVE', commit_id: sha,
+              body: `Dependency CI passed for the Renovate update at ${sha}.`,
+            });
+            const merger = process.env.APP_TOKEN ? getOctokit(process.env.APP_TOKEN) : github;
+            await merger.graphql(`
               mutation($id: ID!, $sha: GitObjectID!) {
                 enablePullRequestAutoMerge(input: {pullRequestId: $id, expectedHeadOid: $sha, mergeMethod: SQUASH}) {
                   pullRequest { number }
                 }
               }`, { id: pr.node_id, sha });
-            await github.rest.pulls.createReview({
-              ...context.repo, pull_number: pr.number, event: 'APPROVE', commit_id: sha,
-              body: `Dependency CI passed for the Renovate update at ${sha}.`,
-            });
-            core.notice(`Approved PR #${pr.number} at ${sha} and enabled auto-merge.`);
+            const tokenName = process.env.APP_TOKEN ? 'the automerge app token' : 'GITHUB_TOKEN';
+            core.notice(`Approved PR #${pr.number} at ${sha} and enabled auto-merge with ${tokenName}.`);
