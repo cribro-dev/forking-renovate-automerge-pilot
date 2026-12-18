@@ -1,5 +1,11 @@
 name: Dependency CI
-on: [pull_request, push, merge_group]
+# The merge queue pushes each merge group to a gh-readonly-queue/ branch as github-merge-queue[bot],
+# so the push event starts this workflow even when GITHUB_TOKEN put the PR in the queue. A merge_group
+# event caused by GITHUB_TOKEN would start nothing. The push event alone also avoids a second run.
+on:
+  pull_request:
+  push:
+    branches: [main, 'gh-readonly-queue/**']
 permissions:
   contents: read
 jobs:
